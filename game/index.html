@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Starlight Cartographer — The Veil Reach</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <canvas id="space-canvas" width="1280" height="720"></canvas>
+
+    <!-- Persistent Telemetry HUD -->
+    <div id="hud" class="hud hidden">
+      <!-- Top-Left: Ship Systems, Fuel, Credits, Survey Progress, Resources -->
+      <aside id="hud-left" class="panel hud-panel">
+        <div class="panel-header">
+          <span class="ship-badge">WAYFARER // SV-07</span>
+          <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)">SFX: ON</button>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-label">
+            <span>FUEL RESERVES</span>
+            <span id="fuel-value" class="mono">100%</span>
+          </div>
+          <div class="bar-track">
+            <div id="fuel-bar" class="bar-fill bar-fuel" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="stat-label">
+            <span>SURVEY DATA</span>
+            <span id="data-value" class="mono">0 / 100</span>
+          </div>
+          <div class="bar-track">
+            <div id="data-bar" class="bar-fill bar-data" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-k">CREDITS</span>
+            <span id="credits-value" class="metric-v mono">120 CR</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-k">PLANETS</span>
+            <span id="planets-value" class="metric-v mono">0 / 7</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-k">MISSION CLOCK</span>
+            <span id="clock-value" class="metric-v mono">12.0 SOLS</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-k">VELOCITY</span>
+            <span id="speed-value" class="metric-v mono">0 u/s</span>
+          </div>
+        </div>
+
+        <div class="cargo-section">
+          <div class="section-title">HARVESTED RESOURCES</div>
+          <div id="cargo-grid" class="cargo-grid">
+            <div class="cargo-chip"><span class="dot dot-he3"></span>He-3 <strong id="res-he3" class="mono">0</strong></div>
+            <div class="cargo-chip"><span class="dot dot-ti"></span>Ti <strong id="res-ti" class="mono">0</strong></div>
+            <div class="cargo-chip"><span class="dot dot-xe"></span>Xe <strong id="res-xe" class="mono">0</strong></div>
+            <div class="cargo-chip"><span class="dot dot-h2o"></span>Ice <strong id="res-h2o" class="mono">0</strong></div>
+            <div class="cargo-chip"><span class="dot dot-relic"></span>Relics <strong id="res-relics" class="mono">0</strong></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Top-Center: Flare Warning / Target / Context Prompt -->
+      <div id="hud-center">
+        <div id="flare-banner" class="flare-banner hidden">
+          <span class="flare-dot"></span>
+          <span id="flare-text">SOLAR FLARE INBOUND — SEEK PLANETARY SHADOW</span>
+        </div>
+
+        <div id="target-card" class="panel target-card hidden">
+          <div class="target-top">
+            <span id="target-name" class="target-name">AURELIA</span>
+            <span id="target-kind" class="target-tag">DESERT</span>
+          </div>
+          <div id="target-meta" class="target-meta">Unscanned · Richness unknown</div>
+          <div id="target-actions" class="target-actions"></div>
+        </div>
+      </div>
+
+      <!-- Top-Right: Star Chart Minimap -->
+      <aside id="hud-right" class="panel hud-panel">
+        <div class="panel-header">
+          <span>VEIL REACH CHART</span>
+          <span id="sector-status" class="mono tag-live">LIVE</span>
+        </div>
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="216" height="216"></canvas>
+        </div>
+        <div class="minimap-legend">
+          <span><i class="leg-dot leg-uncharted"></i>Uncharted</span>
+          <span><i class="leg-dot leg-charted"></i>Charted</span>
+          <span><i class="leg-dot leg-boost"></i>Boost</span>
+          <span><i class="leg-dot leg-depot"></i>Depot</span>
+        </div>
+      </aside>
+
+      <!-- Bottom-Right: Discovery Log Panel -->
+      <aside id="hud-log" class="panel hud-log">
+        <div class="panel-header">
+          <span>DISCOVERY LOG</span>
+          <span id="log-count" class="mono">0 ENTRIES</span>
+        </div>
+        <ul id="log-list" class="log-list"></ul>
+      </aside>
+
+      <!-- Bottom-Left: Controls Ribbon & Quick Hint -->
+      <div id="hud-controls" class="panel hud-controls">
+        <span><b>WASD/Arrows</b> Thrust</span>
+        <span><b>Click</b> Waypoint</span>
+        <span><b>E</b> Scan</span>
+        <span><b>F</b> Harvest/Refuel</span>
+        <span><b>P</b> Pause</span>
+        <span><b>R</b> Restart</span>
+        <span><b>M</b> Sound</span>
+      </div>
+
+      <!-- Discovery Toast Notification -->
+      <div id="discovery-toast" class="discovery-toast hidden">
+        <div class="toast-kicker" id="toast-kicker">DISCOVERY LOGGED</div>
+        <div class="toast-title" id="toast-title">Anomaly Resonance</div>
+        <div class="toast-body" id="toast-body">Details appear here.</div>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <section id="screen-title" class="overlay-screen">
+      <div class="modal-card title-card">
+        <div class="eyebrow">SOLENNE SECTOR // SURVEY EXPEDITION</div>
+        <h1>STARLIGHT CARTOGRAPHER</h1>
+        <p class="lead">
+          Pilot the survey ship <strong>Wayfarer</strong> across the Veil Reach.
+          Scan seven distinct worlds, decode derelict telemetry, harvest rare resources,
+          and outrun Solenne's solar flares before your 12-sol mission window closes.
+        </p>
+        <div class="title-pillars">
+          <div class="pillar">
+            <strong>CHART 7 WORLDS</strong>
+            <span>Aurelia, Brine, Cinder, Glace, Verdant, Hollow &amp; Nimbus</span>
+          </div>
+          <div class="pillar">
+            <strong>MANAGE FUEL &amp; SOLS</strong>
+            <span>Coast on inertia, scan before committing, refuel at the Depot</span>
+          </div>
+          <div class="pillar">
+            <strong>DECODE DISCOVERIES</strong>
+            <span>Derelict logs &amp; the Veil Anomaly amplify high-value routes</span>
+          </div>
+        </div>
+        <div class="controls-preview">
+          <span><b>WASD / Arrows</b> Thrust &amp; Drift</span>
+          <span><b>Mouse Click</b> Autopilot / Target</span>
+          <span><b>E</b> Orbital Scan</span>
+          <span><b>F</b> Land / Harvest / Refuel</span>
+          <span><b>P / R / M</b> Pause / Restart / Mute</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-start" class="btn-primary">LAUNCH EXPEDITION</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="screen-pause" class="overlay-screen hidden">
+      <div class="modal-card compact-card">
+        <div class="eyebrow">NAVIGATION SUSPENDED</div>
+        <h2>EXPEDITION PAUSED</h2>
+        <p class="subcopy">Thrusters locked. Telemetry clock held at <span id="pause-clock" class="mono">12.0 SOLS</span>.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn-primary">RESUME [P]</button>
+          <button id="btn-restart-pause" class="btn-secondary">RESTART [R]</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Victory / Game Over Overlay -->
+    <section id="screen-end" class="overlay-screen hidden">
+      <div class="modal-card end-card">
+        <div id="end-eyebrow" class="eyebrow">EXPEDITION COMPLETE</div>
+        <h2 id="end-title">VEIL REACH CHARTED</h2>
+        <p id="end-subtitle" class="lead"></p>
+        <div id="end-stats" class="end-stats"></div>
+        <div class="btn-row">
+          <button id="btn-restart-end" class="btn-primary">NEW EXPEDITION [R]</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
